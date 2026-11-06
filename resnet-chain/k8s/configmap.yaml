@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: resnet-chain-config
+  namespace: resnet-app
+data:
+  MAX_IMAGE_BYTES: "2097152"
+  DOWNSTREAM_TIMEOUT_SECONDS: "20"
+  GATEWAY_DOWNSTREAM_MAX_CONNECTIONS: "256"
+  GATEWAY_DOWNSTREAM_MAX_KEEPALIVE_CONNECTIONS: "0"
+  INFERENCE_URL: "http://resnet-inference:8080"
+  POSTPROCESSOR_URL: "http://resnet-postprocessor:8080"
+  MODEL_PATH: "/opt/model/resnet50.onnx"
+  MODEL_METADATA_PATH: "/opt/model/model-metadata.json"
+  LABELS_PATH: "/opt/model/labels.json"
+  ORT_INTRA_OP_THREADS: "1"
+  ORT_INTER_OP_THREADS: "1"
+  MAX_INFLIGHT: "4"
+  TOP_K: "5"
+

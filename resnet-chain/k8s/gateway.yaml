@@ -1,0 +1,112 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: resnet-gateway
+  namespace: resnet-app
+  labels:
+    app.kubernetes.io/name: resnet-gateway
+    app.kubernetes.io/part-of: papa-resnet-chain
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: resnet-gateway
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: resnet-gateway
+        app.kubernetes.io/part-of: papa-resnet-chain
+    spec:
+      nodeSelector:
+        papa-trackb-worker: "true"
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gateway
+          image: papa-resnet-chain:0.1.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - uvicorn
+            - resnet_chain.gateway:app
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8080"
+            - --workers
+            - "1"
+            - --no-access-log
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: resnet-chain-config
+          env:
+            - name: SERVICE_NAME
+              value: resnet-gateway
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
+          startupProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: temporary
+              mountPath: /tmp
+      volumes:
+        - name: temporary
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: resnet-gateway
+  namespace: resnet-app
+  labels:
+    app.kubernetes.io/name: resnet-gateway
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/name: resnet-gateway
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      nodePort: 32090
+
