@@ -23,7 +23,7 @@ Run the following from the `resnet-chain/` directory:
 docker build -t papa-resnet-chain:0.1.1 .
 ```
 
-The Docker build runs [the model exporter](tools/export_resnet50.py) to
+The Docker build runs [the model exporter](resnet-chain/tools/export_resnet50.py) to
 generate the ONNX model, metadata, and labels and copies them into the runtime
 image. The repository does not need a separate ONNX model file to build.
 
@@ -32,7 +32,7 @@ image. The repository does not need a separate ONNX model file to build.
 Make `papa-resnet-chain:0.1.1` available to the Kubernetes nodes before applying
 the manifests. Either import the image into the nodes' container runtime or
 push it to a registry the nodes can access and update the image reference in
-[`k8s/kustomization.yaml`](k8s/kustomization.yaml).
+[`k8s/kustomization.yaml`](resnet-chain/k8s/kustomization.yaml).
 
 ```bash
 kubectl apply -k k8s
@@ -63,7 +63,7 @@ docker build -t papa-pressure-service:0.1.0 .
 The manifest targets the `pressure-service` namespace. Make the image available to
 the Kubernetes nodes before deploying. If you use a registry, push the image
 there and update the `image` field in
-[`k8s/pressure-service.yaml`](k8s/pressure-service.yaml) to match.
+[`k8s/pressure-service.yaml`](pressure-service/k8s/pressure-service.yaml) to match.
 
 ```bash
 kubectl apply -f k8s/pressure-service.yaml
