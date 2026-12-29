@@ -1,75 +1,70 @@
-# ResNet-app
+# PAPA benchmark applications
 
-ResNet-app is a three-service image classification benchmark for evaluating
-Kubernetes autoscaling. It runs ResNet-50 inference on the CPU. The PAPA
-experiments scale the Inference Deployment; Gateway and Postprocessor forward
-requests and format the results, respectively.
+This repository contains the two applications used to evaluate [PAPA](https://github.com/tlsnwls/PAPA) on Kubernetes. Pressure-service runs a fixed amount of work per request. ResNet-app measures how scaling one service affects response times across a chain of services.
 
-## Architecture
+| Application | Request path | Scaling target |
+|---|---|---|
+| [Pressure-service](pressure-service/) | The HTTP handler at `/burn` performs CPU-intensive work. | The HTTP service |
+| [ResNet-app](resnet-chain/) | A gateway forwards an image to the inference service. A postprocessor converts the model output to probabilities and returns the five most likely classes. | The inference service only |
 
-![ResNet-app service chain: clients send images to the Gateway, which forwards them to the Inference service. Inference runs ResNet-50 on the CPU and sends logits to the Postprocessor for softmax and top-five predictions.](docs/resnet-service-chain.png)
+## Build and deploy
 
-| Service | Role |
-| --- | --- |
-| Gateway | Receives image classification requests and forwards them to Inference. |
-| Inference | Preprocesses images and runs ResNet-50 on the CPU, producing logits for 1,000 classes. This is the scaling target. |
-| Postprocessor | Applies softmax and selects the five highest-scoring classes. |
-
-## Build
-
-Run the following from the `resnet-chain/` directory:
+Use Docker to build the images and a configured `kubectl` client to deploy them. Run each block from the repository root. Check the active Kubernetes context before applying manifests.
 
 ```bash
-docker build -t papa-resnet-chain:0.1.1 .
+kubectl config current-context
+docker build -t papa-pressure-service:0.1.0 ./pressure-service
+docker build -t papa-resnet-chain:0.1.1 ./resnet-chain
 ```
 
-The Docker build runs [the model exporter](resnet-chain/tools/export_resnet50.py) to
-generate the ONNX model, metadata, and labels and copies them into the runtime
-image. The repository does not need a separate ONNX model file to build.
+The ResNet-app build exports the pretrained ResNet-50 model to ONNX. Make the images available on each worker that can run the applications, or push them to a registry accessible to those workers. Check the image names and tags in the manifests and update them to match the images you made available.
 
-## Deploy on Kubernetes
-
-Make `papa-resnet-chain:0.1.1` available to the Kubernetes nodes before applying
-the manifests. Either import the image into the nodes' container runtime or
-push it to a registry the nodes can access and update the image reference in
-[`k8s/kustomization.yaml`](resnet-chain/k8s/kustomization.yaml).
+### Pressure-service
 
 ```bash
-kubectl apply -k k8s
+kubectl apply -f pressure-service/k8s/pressure-service.yaml
+kubectl -n pressure-service rollout status deployment/pressure-service
+kubectl -n pressure-service get deployments,services
+```
+
+### ResNet-app
+
+```bash
+kubectl apply -k resnet-chain/k8s
+kubectl -n resnet-app rollout status deployment/resnet-inference
 kubectl -n resnet-app get deployments,services
 ```
 
-The manifests deploy the application. For autoscaling, use the ResNet-app
-configuration examples in the [PAPA controller repository](https://github.com/tlsnwls/PAPA).
+The gateway and postprocessor each keep one replica. Configure the autoscaler to target `resnet-inference` and send client requests to the gateway so the measured latency includes all three services.
 
-# Pressure-service
+## Autoscaling experiments
 
-Pressure-service is a Go HTTP benchmark application that performs CPU-bound
-work on its `/burn` endpoint. We use the same benchmark application for
-single-node CPU pressure characterization and multi-node autoscaling
-experiments. In the multi-node experiments, the `pressure-service` Deployment
-is the scaling target.
+The table describes the study settings. Check the deployed resource specifications and workload parameters before comparing a new run with the recorded results.
 
-## Build
+| Setting | Pressure-service | ResNet-app |
+|---|---|---|
+| Work per request | 650,000 iterations | One CPU inference on a 224 × 224 image |
+| CPU request and limit per scaled replica | 300 mCPU each | 300 mCPU each |
+| Replica range | 1 to 4 | 1 to 4 |
+| Load duration after warm-up | 60 min | 30 min |
+| Request rate | 49 to 234 requests/s | 1.5 to 4.4 requests/s |
+| Workload | Replay derived from NASA HTTP logs | Step, Ramp and Trace |
+| Client p95 interval | 20 s | 60 s |
+| Latency objective | 800 ms | 800 ms |
 
-From the `pressure-service/` directory, build the container image:
+ResNet-app used the same 100 Imagenette validation images across policies, ten per class. Each inference replica used one server worker, one intra-op thread and one inter-op thread. The batch size was one.
 
-```bash
-docker build -t papa-pressure-service:0.1.0 .
-```
+The separate single-node contention experiment used a 100 mCPU request and either a 300 mCPU limit or no CPU limit.
 
-## Deploy on Kubernetes
+## Running an experiment
 
-The manifest targets the `pressure-service` namespace. Make the image available to
-the Kubernetes nodes before deploying. If you use a registry, push the image
-there and update the `image` field in
-[`k8s/pressure-service.yaml`](pressure-service/k8s/pressure-service.yaml) to match.
+The manifests deploy the applications. To run an autoscaling comparison, configure monitoring, select one policy for the target and generate requests with the corresponding schedule. The study used k6 arrival-rate executors.
 
-```bash
-kubectl apply -f k8s/pressure-service.yaml
-kubectl -n pressure-service rollout status deployment/pressure-service
-```
+- [PAPA](https://github.com/tlsnwls/PAPA) documents the controller, policy settings and dry-run checks.
+- [PAPA-datasets](https://github.com/tlsnwls/PAPA-datasets) contains the recorded outcomes. For Pressure-service, use the `target_rps` column in `data/pressure-service-closed-loop/service-windows.csv` for one run. For ResNet-app, use `data/resnet-app-closed-loop/workloads/` and the interpolation mode in `run-plan.csv`.
 
-The application serves the benchmark workload. The autoscaling controller and
-its pressure-service configuration are available in the
-[PAPA controller repository](https://github.com/tlsnwls/PAPA).
+## License
+
+The [MIT License](LICENSE) covers the original benchmark application code, build scripts, Kubernetes manifests and documentation in this repository.
+
+Third-party software, base images, pretrained ResNet-50 weights (including ONNX exports), labels and input images are outside this grant. Check the applicable terms before redistributing a container image, model or input collection. See [TorchVision's model documentation](https://docs.pytorch.org/vision/stable/models.html) and the [Imagenette project](https://github.com/fastai/imagenette).
