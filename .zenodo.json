@@ -1,0 +1,23 @@
+{
+  "title": "PAPA Benchmarks: Pressure-service and ResNet-app",
+  "creators": [
+    {
+      "name": "Shin, Woojin",
+      "affiliation": "Hanyang University"
+    }
+  ],
+  "description": "This release provides the source code, build instructions and Kubernetes manifests for two applications used to evaluate PAPA. Pressure-service performs a fixed amount of CPU work per HTTP request. ResNet-app processes image classification requests through a gateway, a CPU inference service and a postprocessor. Only the inference service scales.\n\nThe MIT License covers the original benchmark code and manifests. Third-party components, pretrained ResNet-50 weights and input images retain their respective terms.",
+  "upload_type": "software",
+  "version": "1.0.0",
+  "access_right": "open",
+  "license": "mit",
+  "language": "eng",
+  "keywords": [
+    "Kubernetes",
+    "cloud benchmarking",
+    "microservices",
+    "pod autoscaling",
+    "CPU inference",
+    "ResNet-50"
+  ]
+}
