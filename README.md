@@ -1,5 +1,7 @@
 # PAPA benchmark applications
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25741702.svg)](https://doi.org/10.5281/zenodo.25741702)
+
 This repository contains the two applications used to evaluate [PAPA](https://github.com/tlsnwls/PAPA) on Kubernetes. Pressure-service runs a fixed amount of work per request. ResNet-app measures how scaling one service affects response times across a chain of services.
 
 | Application | Request path | Scaling target |
